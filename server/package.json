@@ -1,0 +1,21 @@
+{
+  "name": "panel-servicios-server",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --disable-warning=ExperimentalWarning --env-file-if-exists=../.env src/index.js",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=../.env src/index.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "cookie-parser": "^1.4.7",
+    "croner": "^11.0.1",
+    "dockerode": "^5.0.1",
+    "express": "^5.1.0",
+    "jose": "^6.0.11",
+    "nodemailer": "^10.6.0",
+    "openid-client": "^6.9.0",
+    "zod": "^4.6.7"
+  }
+}

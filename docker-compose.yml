@@ -1,0 +1,65 @@
+name: panel-servicios
+
+services:
+  panel:
+    build: .
+    image: panel-servicios:latest
+    container_name: panel-servicios
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DB_FILE: /data/panel.db
+      # El panel NUNCA toca el socket de Docker directamente: pasa por el proxy
+      DOCKER_HOST: tcp://docker-proxy:2375
+      SELF_CONTAINER: panel-servicios
+    # Solo escucha en localhost del servidor: el acceso público entra por el túnel
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - panel-data:/data
+    # Permite chequear servicios del host con "host.docker.internal:<puerto>"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - docker-proxy
+    networks:
+      - panel
+      - cloudflare-tunnel
+
+  # Proxy de solo-lo-necesario sobre /var/run/docker.sock.
+  # Permite: listar contenedores, ver logs, start/stop/restart.
+  # Para rebuild y borrar: requiere POST: 1, DELETE: 1, IMAGES: 1.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: panel-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+      POST: 1          # Permite peticiones POST (crear contenedores y pull en rebuild)
+      DELETE: 1        # Permite peticiones DELETE (borrar contenedores)
+      IMAGES: 1        # Permite peticiones a /images/* (hacer pull en rebuild)
+      BUILD: 1         # Permite construir / descargar imágenes
+      NETWORKS: 0
+      VOLUMES: 0
+      EXEC: 0
+      INFO: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Sin "ports": solo es accesible desde la red interna "panel"
+    networks:
+      - panel
+
+volumes:
+  panel-data:
+    name: panel-servicios_panel-data
+
+networks:
+  panel:
+  cloudflare-tunnel:
+    external: true
+    name: cloudflare-tunnel
