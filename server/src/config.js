@@ -75,5 +75,11 @@ export const config = {
   },
   mailBrand: env.MAIL_BRAND || 'Panel de servicios',
 
+  // Estadísticas de OurDevices (tarjeta del resumen). Sin URL, la integración queda desactivada.
+  ourdevices: {
+    statsUrl: env.OURDEVICES_STATS_URL || '',
+    token: env.OURDEVICES_STATS_TOKEN || '',
+  },
+
   clientDist: path.resolve(__dirname, '../../client/dist'),
 };

@@ -124,6 +124,27 @@ Desde **Servicios → Nuevo servicio**. Tipos:
 | en otro compose, sin puerto publicado                | añade su red a `docker-compose.yml` (sección `networks`) y usa `<nombre-contenedor>:<puerto interno>` |
 | en Internet                                          | su URL pública |
 
+### Servicios del ecosistema bgyato
+
+Todos comparten la red `cloudflare-tunnel`, así que el panel los consulta por nombre de
+contenedor, sin salir a Internet ni pasar por Cloudflare Access:
+
+| Servicio | Tipo | URL | Palabra clave |
+|---|---|---|---|
+| Cuentas (auth-bgyato) | HTTP | `http://auth-bgyato:3002/.well-known/openid-configuration` | `issuer` |
+| OurDevices API + MySQL | HTTP | `http://ourdevices-frontend/actuator/health` | `UP` |
+| OurDevices reportes | HTTP | `http://ourdevices-frontend/internal/reports-health?token=<APP_STATS_TOKEN>` | — |
+
+- Si **Cuentas** se cae, nadie puede iniciar sesión en ninguna app (el panel queda con el acceso de
+  emergencia). Ponle *Fallos antes de alertar* en 2.
+- **OurDevices reportes** responde 503 cuando ningún dispositivo reporta hace más de
+  `APP_STATS_MAX_SILENCE_MINUTES` (180 por defecto). Detecta, por ejemplo, un cliente roto aunque la web siga arriba.
+- Con `OURDEVICES_STATS_URL` y `OURDEVICES_STATS_TOKEN` en el `.env`, el **Resumen** muestra una
+  tarjeta «OurDevices» con los dispositivos en línea, los que están en segundo plano, los que tienen
+  batería baja y el último reporte. El reporte de estado programado también incluye esos datos.
+  Requiere el permiso `services.view`. Detalles en el README de OurDevices
+  («Monitoreo desde el panel de servicios»).
+
 Opciones útiles:
 - **Fallos antes de alertar**: evita falsas alarmas por un timeout puntual.
 - **Contenedor vinculado**: añade el botón *Reiniciar* al servicio.

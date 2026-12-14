@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { permissionsFor, requirePermission } from '../auth/permissions.js';
 import { db, camelize } from '../../db/index.js';
 import { dockerInfo, listContainers } from '../docker/docker.js';
+import { getOurDevicesStats } from '../integrations/ourdevices.js';
 import { formatDuration } from '../services/monitor.js';
 import { servicesRepo } from '../services/services.repo.js';
 import { appSettings } from '../settings/settings.js';
@@ -33,6 +34,8 @@ export async function buildOverview() {
     SELECT r.id, r.task_id, r.trigger, r.started_at, r.finished_at, r.status, t.name AS task_name
     FROM task_runs r JOIN tasks t ON t.id = r.task_id ORDER BY r.started_at DESC LIMIT 8`).all().map((r) => camelize(r));
 
+  const [docker, ourdevices] = await Promise.all([dockerSummary(), getOurDevicesStats()]);
+
   return {
     services: {
       total: services.length,
@@ -44,7 +47,8 @@ export async function buildOverview() {
       downList: enabled.filter((s) => s.status === 'down').map((s) => ({ id: s.id, name: s.name, since: s.statusChangedAt, message: s.lastMessage })),
     },
     incidents: servicesRepo.incidents({ limit: 8 }),
-    docker: await dockerSummary(),
+    docker,
+    ourdevices,
     tasks: {
       total: tasks.length,
       enabled: tasks.filter((t) => t.enabled).length,
@@ -77,6 +81,17 @@ export async function buildStatusReport() {
   } else {
     lines.push('', 'Docker: no disponible');
   }
+  if (o.ourdevices) {
+    const od = o.ourdevices;
+    lines.push('');
+    if (!od.available) lines.push(`OurDevices: sin datos (${od.error})`);
+    else {
+      const d = od.devices ?? {};
+      lines.push(`OurDevices: ${d.online ?? 0} en línea, ${d.background ?? 0} en segundo plano, ${d.total ?? 0} dispositivos`);
+      if (od.lastReportAt) lines.push(`Último reporte: hace ${formatDuration(Date.now() - od.lastReportAt)}`);
+      if (d.lowBattery) lines.push(`Batería baja: ${d.lowBattery} dispositivo(s)`);
+    }
+  }
   const failedRuns = o.tasks.recentRuns.filter((r) => r.status === 'failed' && r.startedAt > Date.now() - DAY);
   if (failedRuns.length) lines.push('', `Tareas fallidas (24 h): ${[...new Set(failedRuns.map((r) => r.taskName))].join(', ')}`);
   lines.push('', appSettings.publicUrl());
@@ -95,6 +110,7 @@ overviewRouter.get('/', requirePermission('overview.view'), async (req, res) => 
     services: can('services.view') ? o.services : null,
     incidents: can('services.view') ? o.incidents : [],
     docker: can('containers.view') ? o.docker : null,
+    ourdevices: can('services.view') ? o.ourdevices : null,
     tasks: can('tasks.view') ? o.tasks : null,
   });
 });
