@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Activity, Boxes, CalendarClock, CircleCheck, Server, TriangleAlert } from 'lucide-react';
+import { Activity, Boxes, CalendarClock, CircleCheck, Server, Smartphone, TriangleAlert } from 'lucide-react';
 import { Card, EmptyState, ErrorState, Loading, PageHeader, Stat, StatusBadge } from '../components/ui.jsx';
 import { useResource } from '../hooks/useResource.js';
 import { formatDateTime, formatDuration, formatUptime, timeAgo } from '../lib/format.js';
@@ -12,7 +12,7 @@ export default function OverviewPage() {
   if (loading && !data) return <Loading />;
   if (error && !data) return <ErrorState error={error} onRetry={reload} />;
 
-  const { services: s, docker, tasks, incidents } = data;
+  const { services: s, docker, tasks, incidents, ourdevices } = data;
   const monitored = s ? s.total - s.paused : 0;
 
   return (
@@ -78,6 +78,8 @@ export default function OverviewPage() {
         </Card>}
 
         <div className="stack">
+          {ourdevices && <OurDevicesCard stats={ourdevices} />}
+
           {tasks && <><Card title="Próximas tareas" actions={<Link to="/tasks" className="link">Ver tareas</Link>} padded={false}>
             {tasks.upcoming.length === 0 ? (
               <EmptyState title="Sin tareas programadas" />
@@ -120,5 +122,39 @@ export default function OverviewPage() {
         </div>
       </div>
     </>
+  );
+}
+
+function OurDevicesCard({ stats }) {
+  if (!stats.available) {
+    return (
+      <Card title="OurDevices">
+        <div className="alert alert-error"><TriangleAlert size={18} /> Sin datos: {stats.error}</div>
+      </Card>
+    );
+  }
+  const d = stats.devices ?? {};
+  const types = Object.entries(d.byType ?? {});
+  return (
+    <Card title="OurDevices" actions={<Smartphone size={18} className="text-muted" />} padded={false}>
+      <ul className="list">
+        <li><span>Dispositivos en línea</span><strong>{d.online ?? 0}<span className="text-muted"> / {d.total ?? 0}</span></strong></li>
+        <li><span>En segundo plano (móvil)</span><span>{d.background ?? 0}</span></li>
+        <li><span>Reportaron en la última hora</span><span>{d.reportedLastHour ?? 0}</span></li>
+        <li><span>Reportaron en 24 h</span><span>{d.reportedLast24h ?? 0}</span></li>
+        <li>
+          <span>Batería baja (sin cargar)</span>
+          {d.lowBattery ? <StatusBadge status="pending" label={String(d.lowBattery)} /> : <span>0</span>}
+        </li>
+        <li>
+          <span>Último reporte</span>
+          <span className="text-muted text-sm" title={formatDateTime(stats.lastReportAt)}>{stats.lastReportAt ? timeAgo(stats.lastReportAt) : 'Nunca'}</span>
+        </li>
+        <li><span>Usuarios</span><span>{stats.users ?? 0}</span></li>
+        {types.length > 0 && (
+          <li><span>Por tipo</span><span className="text-muted text-sm">{types.map(([name, n]) => `${name}: ${n}`).join(' · ')}</span></li>
+        )}
+      </ul>
+    </Card>
   );
 }
