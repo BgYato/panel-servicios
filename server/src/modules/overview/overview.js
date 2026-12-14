@@ -110,7 +110,7 @@ overviewRouter.get('/', requirePermission('overview.view'), async (req, res) => 
     services: can('services.view') ? o.services : null,
     incidents: can('services.view') ? o.incidents : [],
     docker: can('containers.view') ? o.docker : null,
-    ourdevices: can('services.view') ? o.ourdevices : null,
+    ourdevices: o.ourdevices,
     tasks: can('tasks.view') ? o.tasks : null,
   });
 });

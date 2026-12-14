@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Bell, Boxes, CalendarClock, ChevronDown, LayoutDashboard, LogOut, Mail, Menu,
-  Activity, ScrollText, Server, Settings,
+  Activity, ScrollText, Server, Settings, Smartphone,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -18,6 +18,7 @@ const SECTIONS = [
     title: 'Monitoreo',
     items: [
       { to: '/services', label: 'Servicios', icon: Server, roles: ALL, perm: 'services.view' },
+      { to: '/ourdevices', label: 'OurDevices', icon: Smartphone, roles: ALL, perm: 'overview.view' },
       { to: '/containers', label: 'Contenedores', icon: Boxes, roles: ALL, perm: 'containers.view' },
     ],
   },

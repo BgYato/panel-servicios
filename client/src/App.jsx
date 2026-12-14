@@ -7,6 +7,7 @@ import ContainersPage from './pages/ContainersPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import MailPage from './pages/MailPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
+import OurDevicesPage from './pages/OurDevicesPage.jsx';
 import OverviewPage from './pages/OverviewPage.jsx';
 import ServiceDetailPage from './pages/ServiceDetailPage.jsx';
 import ServicesPage from './pages/ServicesPage.jsx';
@@ -55,6 +56,7 @@ export default function App() {
         <Route index element={can('overview.view') ? <OverviewPage /> : <Navigate to={first} replace />} />
         <Route path="services" element={<Requires perm="services.view"><ServicesPage /></Requires>} />
         <Route path="services/:id" element={<Requires perm="services.view"><ServiceDetailPage /></Requires>} />
+        <Route path="ourdevices" element={<Requires perm="overview.view"><OurDevicesPage /></Requires>} />
         <Route path="containers" element={<Requires perm="containers.view"><ContainersPage /></Requires>} />
         <Route path="tasks" element={<Requires perm="tasks.view"><TasksPage /></Requires>} />
         <Route path="notifications" element={<Requires perm="notifications.view"><NotificationsPage /></Requires>} />
