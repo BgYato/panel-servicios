@@ -138,6 +138,9 @@ authRouter.get('/roles-manifest', (_req, res) => {
   res.json(rolesManifest({ appName: appSettings.name(), defaultRole: config.auth.defaultRole }));
 });
 
+/** Respuestas a prompt=none que solo significan "hace falta pulsar el botón". */
+const SILENT_NEEDS_INTERACTION = ['login_required', 'interaction_required', 'consent_required', 'account_selection_required'];
+
 authRouter.get('/info', (_req, res) => {
   res.json({
     appName: appSettings.name(),
@@ -146,7 +149,11 @@ authRouter.get('/info', (_req, res) => {
   });
 });
 
-/** Paso 1: redirige al servicio de cuentas con PKCE + state + nonce. */
+/**
+ * Paso 1: redirige al servicio de cuentas con PKCE + state + nonce.
+ * Con ?silent=1 pide prompt=none: si la cuenta bgyato ya tiene sesión vuelve con el código sin mostrar
+ * nada; si no, vuelve con login_required y el panel muestra su botón.
+ */
 authRouter.get('/login', async (req, res) => {
   try {
     const cfg = await oidcConfig();
@@ -156,6 +163,7 @@ authRouter.get('/login', async (req, res) => {
       state: oidc.randomState(),
       nonce: oidc.randomNonce(),
       next: typeof req.query.next === 'string' && req.query.next.startsWith('/') && !req.query.next.startsWith('//') ? req.query.next : '/',
+      silent: req.query.silent === '1',
     };
     const flowToken = await new SignJWT(flow).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('10m').sign(secret);
     res.cookie(FLOW_COOKIE, flowToken, cookieOptions(10 * 60_000));
@@ -166,6 +174,7 @@ authRouter.get('/login', async (req, res) => {
       nonce: flow.nonce,
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: 'S256',
+      ...(flow.silent ? { prompt: 'none' } : {}),
     });
     res.redirect(url.href);
   } catch (err) {
@@ -180,13 +189,19 @@ authRouter.get('/callback', async (req, res) => {
     res.clearCookie(FLOW_COOKIE, cookieOptions());
     res.redirect(`/login?error=${encodeURIComponent(msg)}`);
   };
-  if (req.query.error) return fail(req.query.error_description || req.query.error);
-  let flow;
+  let flow = null;
   try {
     ({ payload: flow } = await jwtVerify(req.cookies?.[FLOW_COOKIE] ?? '', secret));
-  } catch {
-    return fail('La solicitud de inicio de sesión expiró. Inténtalo de nuevo.');
+  } catch { /* se informa abajo */ }
+  if (req.query.error) {
+    // Inicio silencioso sin sesión en la cuenta bgyato: se muestra el botón, sin error.
+    if (flow?.silent && SILENT_NEEDS_INTERACTION.includes(String(req.query.error))) {
+      res.clearCookie(FLOW_COOKIE, cookieOptions());
+      return res.redirect(`/login?manual=1${flow.next && flow.next !== '/' ? `&next=${encodeURIComponent(flow.next)}` : ''}`);
+    }
+    return fail(req.query.error_description || req.query.error);
   }
+  if (!flow) return fail('La solicitud de inicio de sesión expiró. Inténtalo de nuevo.');
   try {
     const cfg = await oidcConfig();
     // URL tal como la ve el navegador (detrás del túnel o del proxy de Vite)
